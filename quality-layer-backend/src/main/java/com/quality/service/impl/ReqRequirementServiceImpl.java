@@ -3,6 +3,9 @@ package com.quality.service.impl;
 import cn.hutool.core.lang.TypeReference;
 import cn.hutool.json.JSONUtil;
 import com.alibaba.excel.EasyExcel;
+import com.alibaba.excel.read.listener.PageReadListener;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.alibaba.excel.write.style.column.LongestMatchColumnWidthStyleStrategy;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
@@ -36,19 +39,30 @@ public class ReqRequirementServiceImpl implements ReqRequirementService {
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
 
-    // 清理所有首页统计缓存（新增/修改/删除需求后调用）
+    private static final int BATCH_SIZE = 500;
+    private static final String VERSION = "stat:generation";
+
+    private String statKey(String suffix) {
+        String v = stringRedisTemplate.opsForValue().get(VERSION);
+        return "stat:" + (v == null ? "0" : v) + ":" + suffix;
+    }
+
+    // Old generations expire via TTL. In-flight readers only populate the old namespace.
     private void clearStatsCache() {
-        stringRedisTemplate.delete("stat:total");
-        stringRedisTemplate.delete("stat:region");
-        // month / recent 的 key 带参数，用通配符批量删
-        Set<String> monthKeys = stringRedisTemplate.keys("stat:month:*");
-        if (monthKeys != null && !monthKeys.isEmpty()) {
-            stringRedisTemplate.delete(monthKeys);
+        Runnable invalidate = () -> {
+            try {
+                stringRedisTemplate.opsForValue().set(VERSION, UUID.randomUUID().toString());
+            } catch (org.springframework.dao.DataAccessException ex) {
+                org.slf4j.LoggerFactory.getLogger(getClass()).warn("统计缓存失效失败，等待 TTL 到期", ex);
+            }
+        };
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            invalidate.run();
+            return;
         }
-        Set<String> recentKeys = stringRedisTemplate.keys("stat:recent:*");
-        if (recentKeys != null && !recentKeys.isEmpty()) {
-            stringRedisTemplate.delete(recentKeys);
-        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { invalidate.run(); }
+        });
     }
 
     @Override
@@ -128,7 +142,9 @@ public class ReqRequirementServiceImpl implements ReqRequirementService {
         for (ReqRequirement item : list) {
             item.setCreateTime(now);
             item.setUpdateTime(now);
-            total += reqRequirementMapper.insert(item);
+        }
+        for (int from = 0; from < list.size(); from += BATCH_SIZE) {
+            total += reqRequirementMapper.insertBatch(list.subList(from, Math.min(from + BATCH_SIZE, list.size())));
         }
 
         // ===== 新增 =====
@@ -138,7 +154,7 @@ public class ReqRequirementServiceImpl implements ReqRequirementService {
 
     @Override
     public List<Map<String, Object>> statGroupByRegion() {
-        String key = "stat:region";
+        String key = statKey("region");
 
         String json = stringRedisTemplate.opsForValue().get(key);
         if (json != null) {
@@ -158,7 +174,7 @@ public class ReqRequirementServiceImpl implements ReqRequirementService {
         if (year == null || year <= 0) {
             year = java.time.Year.now().getValue();
         }
-        String key = "stat:month:" + year;   // 不同年份互不干扰
+        String key = statKey("month:" + year);   // 不同年份互不干扰
 
         String json = stringRedisTemplate.opsForValue().get(key);
         if (json != null) {
@@ -194,7 +210,7 @@ public class ReqRequirementServiceImpl implements ReqRequirementService {
 
     @Override
     public Map<String, Object> statTotal() {
-        String key = "stat:total";
+        String key = statKey("total");
 
         String json = stringRedisTemplate.opsForValue().get(key);
         if (json != null) {
@@ -209,7 +225,7 @@ public class ReqRequirementServiceImpl implements ReqRequirementService {
 
     @Override
     public List<ReqRequirement> selectRecent(Integer pageSize) {
-        String key = "stat:recent:" + pageSize;
+        String key = statKey("recent:" + pageSize);
 
         String json = stringRedisTemplate.opsForValue().get(key);
         if (json != null) {
@@ -243,28 +259,30 @@ public class ReqRequirementServiceImpl implements ReqRequirementService {
     }
 
     @Override
-    public List<ReqRequirement> readExcel(MultipartFile file, String createUser) {
-        if (file.isEmpty()) {
-            throw new RuntimeException("上传文件不能为空");
+    @Transactional(rollbackFor = Exception.class)
+    public int importExcel(MultipartFile file, String createUser) {
+        if (file.isEmpty()) throw new IllegalArgumentException("上传文件不能为空");
+        int[] count = {0};
+        LocalDateTime now = LocalDateTime.now();
+        try (var input = file.getInputStream()) {
+            EasyExcel.read(input, ReqImportVO.class, new PageReadListener<ReqImportVO>(page -> {
+                List<ReqRequirement> batch = new ArrayList<>(page.size());
+                for (ReqImportVO vo : page) {
+                    ReqRequirement row = new ReqRequirement();
+                    BeanUtils.copyProperties(vo, row);
+                    row.setCreateUser(createUser);
+                    row.setCreateTime(now);
+                    row.setUpdateTime(now);
+                    if (row.getStatus() == null) row.setStatus("待评估");
+                    batch.add(row);
+                }
+                count[0] += reqRequirementMapper.insertBatch(batch);
+            }, BATCH_SIZE)).sheet().doRead();
+        } catch (IOException ex) {
+            throw new IllegalStateException("无法读取 Excel", ex);
         }
-        try {
-            List<ReqImportVO> importVOList = EasyExcel.read(file.getInputStream())
-                    .head(ReqImportVO.class)
-                    .sheet()
-                    .doReadSync();
-
-            List<ReqRequirement> result = new ArrayList<>();
-            for (ReqImportVO vo : importVOList) {
-                ReqRequirement entity = new ReqRequirement();
-                BeanUtils.copyProperties(vo, entity);
-                entity.setCreateUser(createUser);
-                entity.setUpdateTime(LocalDateTime.now());
-                result.add(entity);
-            }
-            return result;
-        } catch (IOException e) {
-            throw new RuntimeException("解析Excel发生IO异常", e);
-        }
+        if (count[0] > 0) clearStatsCache();
+        return count[0];
     }
 
     @Override

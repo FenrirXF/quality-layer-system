@@ -22,7 +22,7 @@ public interface ReqRequirementService {
 
     List<ReqRequirement> selectRecent(Integer pageSize);
     List<ReqExportVO> getExportList(String region, String status, String taskName);
-    List<ReqRequirement> readExcel(MultipartFile file, String createUser);
+    int importExcel(MultipartFile file, String createUser);
 
     List<Map<String, Object>> statGroupDimension(String startDate, String endDate, String region, String conclusion, String groupType);
 

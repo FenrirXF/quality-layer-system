@@ -16,7 +16,7 @@ USE `quality_layer`;
 -- 2. 需求主表（实体：ReqRequirement）
 --    业务：按区域分层管理测试需求台账
 -- =====================================================================
-DROP TABLE IF EXISTS `req_requirement`;
+
 CREATE TABLE `req_requirement` (
   `id`           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `region`       VARCHAR(64)  DEFAULT NULL COMMENT '区域',
@@ -44,7 +44,7 @@ CREATE TABLE `req_requirement` (
 -- 3. 用户表（实体：SysUser）
 --    密码使用 BCrypt 加密存储，禁止明文
 -- =====================================================================
-DROP TABLE IF EXISTS `sys_user`;
+
 CREATE TABLE `sys_user` (
   `id`          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `username`    VARCHAR(64) NOT NULL COMMENT '登录账号',
@@ -63,7 +63,7 @@ CREATE TABLE `sys_user` (
 -- =====================================================================
 -- 4. 角色表（实体：SysRole）
 -- =====================================================================
-DROP TABLE IF EXISTS `sys_role`;
+
 CREATE TABLE `sys_role` (
   `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `name`        VARCHAR(64)  NOT NULL COMMENT '角色名称',
@@ -78,7 +78,7 @@ CREATE TABLE `sys_role` (
 -- =====================================================================
 -- 5. 菜单权限表（实体：SysPermission）
 -- =====================================================================
-DROP TABLE IF EXISTS `sys_permission`;
+
 CREATE TABLE `sys_permission` (
   `id`        BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `label`     VARCHAR(64) NOT NULL COMMENT '权限名称',
@@ -91,7 +91,7 @@ CREATE TABLE `sys_permission` (
 -- =====================================================================
 -- 6. 角色-权限关联表（实体：SysRolePermission）
 -- =====================================================================
-DROP TABLE IF EXISTS `sys_role_permission`;
+
 CREATE TABLE `sys_role_permission` (
   `id`            BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `role_id`       BIGINT NOT NULL COMMENT '角色ID',
@@ -104,7 +104,7 @@ CREATE TABLE `sys_role_permission` (
 -- =====================================================================
 -- 7. 区域表（实体：SysRegion）
 -- =====================================================================
-DROP TABLE IF EXISTS `sys_region`;
+
 CREATE TABLE `sys_region` (
   `id`           BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `name`         VARCHAR(64) NOT NULL COMMENT '区域名称',
@@ -118,7 +118,7 @@ CREATE TABLE `sys_region` (
 -- =====================================================================
 -- 8. 操作日志表（实体：SysOperLog）
 -- =====================================================================
-DROP TABLE IF EXISTS `sys_oper_log`;
+
 CREATE TABLE `sys_oper_log` (
   `id`           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `operator`     VARCHAR(64)  DEFAULT NULL COMMENT '操作人',
@@ -188,3 +188,10 @@ VALUES
 ('区域二', '李四', '钱八', '周九', '吴十',
  '示例任务B', '接口联调', '研发自测负责', '2026-10-15', '待评估', '示例数据，可删除',
  'admin', NOW());
+
+INSERT INTO req_requirement(region,task_name,trigger_item,conclusion,deadline,status,create_time,create_user,dev_manager)
+VALUES
+('区域一','学生首页公告增加分类和置顶展示',NULL,'研发自测负责',CURDATE()+INTERVAL 3 DAY,'进行中',NOW(),'demo','王五'),
+('区域二','跨校区学籍批量迁移','跨系统数据变更','测试团队介入保障',CURDATE()-INTERVAL 1 DAY,'进行中',NOW(),'demo','钱八'),
+('区域一','通知中心调整卡片间距',NULL,'研发自测负责',CURDATE(),'已完成',NOW(),'demo','王五'),
+('区域二','历史报表字段调整',NULL,'研发自测负责',CURDATE(),'已完成',NOW()-INTERVAL 7 DAY,'demo','钱八');

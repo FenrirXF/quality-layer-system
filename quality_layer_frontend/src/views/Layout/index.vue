@@ -23,6 +23,10 @@
             <el-icon><Document /></el-icon>
             <template #title>需求管理</template>
           </el-menu-item>
+          <el-menu-item index="/insights">
+            <el-icon><DataAnalysis /></el-icon>
+            <template #title>智能分析</template>
+          </el-menu-item>
           <el-menu-item index="/statistics">
             <el-icon><DataAnalysis /></el-icon>
             <template #title>统计分析</template>

@@ -14,6 +14,7 @@ const routes = [
     children: [
       { path: 'home', component: () => import('@/views/Home/index.vue'), meta: { title: '首页' } },
       { path: 'requirement/list', component: () => import('@/views/Requirement/List.vue'), meta: { title: '需求管理' } },
+      { path: 'insights', component: () => import('@/views/Insights.vue'), meta: { title: '智能分析' } },
       { path: 'statistics', component: () => import('@/views/Statistics/index.vue'), meta: { title: '统计分析' } },
       // 系统管理分组，全部子页面标记 auth:admin
       {

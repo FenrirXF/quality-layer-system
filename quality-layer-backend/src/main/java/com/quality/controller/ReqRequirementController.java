@@ -97,7 +97,7 @@ public class ReqRequirementController {
         }
         int rows = reqRequirementService.batchInsert(list);
         OperLogUtil.record(sysOperLogService, request, loginUser,
-                "需求管理", "新增", "批量导入需求，共" + list.size() + "条");
+                "需求管理", "新增", "批量导入需求，共" + rows + "条");
         return Result.success(rows);
     }
 
@@ -109,11 +109,9 @@ public class ReqRequirementController {
     ) {
         SysUser loginUser = ThreadLocalUtil.getLoginUser();
         String currentUsername = loginUser.getUsername();
-        // 调用service，使用EasyExcel读取file，转换成 List<ReqRequirement>
-        List<ReqRequirement> list = reqRequirementService.readExcel(file, currentUsername);
-        int rows = reqRequirementService.batchInsert(list);
+        int rows = reqRequirementService.importExcel(file, currentUsername);
         OperLogUtil.record(sysOperLogService, request, loginUser,
-                "需求管理", "新增", "批量导入需求，共" + list.size() + "条");
+                "需求管理", "新增", "批量导入需求，共" + rows + "条");
         return Result.success(rows);
     }
 

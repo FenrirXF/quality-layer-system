@@ -23,15 +23,27 @@
         INSERT INTO req_requirement(region,tech_manager,dev_manager,dev_leader,test_leader,task_name,trigger_item,conclusion,deadline,status,remark,create_user,create_time,update_user,update_time)
         VALUES(#{region},#{techManager},#{devManager},#{devLeader},#{testLeader},#{taskName},#{triggerItem},#{conclusion},#{deadline},#{status},#{remark},#{createUser},#{createTime},#{updateUser},#{updateTime})
     </insert>
+    <insert id="insertBatch">
+        INSERT INTO req_requirement(region,tech_manager,dev_manager,dev_leader,test_leader,task_name,trigger_item,conclusion,deadline,status,remark,create_user,create_time,update_user,update_time)
+        VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{row.region},#{row.techManager},#{row.devManager},#{row.devLeader},#{row.testLeader},#{row.taskName},#{row.triggerItem},#{row.conclusion},#{row.deadline},#{row.status},#{row.remark},#{row.createUser},#{row.createTime},#{row.updateUser},#{row.updateTime})
+        </foreach>
+    </insert>
+    <select id="recentCases" resultMap="ReqResult">
+        SELECT id, task_name, trigger_item, conclusion FROM req_requirement
+        WHERE conclusion IN ('测试团队介入保障','研发自测负责')
+        ORDER BY create_time DESC, id DESC LIMIT 500
+    </select>
     <select id="selectById" resultMap="ReqResult">
         SELECT * FROM req_requirement WHERE id = #{id}
     </select>
     <select id="selectList" resultMap="ReqResult">
         SELECT * FROM req_requirement
         <where>
-            <if test="region != null and region != ''">region = #{region}</if>
-            <if test="status != null and status != ''">status = #{status}</if>
-            <if test="taskName != null and taskName != ''">task_name LIKE CONCAT('%',#{taskName},'%')</if>
+            <if test="region != null and region != ''">AND region = #{region}</if>
+            <if test="status != null and status != ''">AND status = #{status}</if>
+            <if test="taskName != null and taskName != ''">AND task_name LIKE CONCAT('%',#{taskName},'%')</if>
         </where>
     </select>
     <select id="selectStatByRegion" resultType="java.util.Map">
@@ -58,7 +70,7 @@
                SUM(CASE WHEN conclusion = '研发自测负责' THEN 1 ELSE 0 END) AS devSelfTest
         FROM req_requirement
         WHERE create_time IS NOT NULL
-          AND DATE_FORMAT(create_time, '%Y') = #{year}
+          AND create_time &gt;= MAKEDATE(#{year},1) AND create_time &lt; MAKEDATE(#{year}+1,1)
         GROUP BY DATE_FORMAT(create_time, '%m')
         ORDER BY month
     </select>
@@ -66,13 +78,13 @@
         SELECT * FROM req_requirement
         <where>
             <if test="region != null and region != ''">
-                region = #{region}
+                AND region = #{region}
             </if>
             <if test="status != null and status != ''">
-                status = #{status}
+                AND status = #{status}
             </if>
             <if test="taskName != null and taskName != ''">
-                task_name LIKE CONCAT('%',#{taskName},'%')
+                AND task_name LIKE CONCAT('%',#{taskName},'%')
             </if>
         </where>
     </select>
@@ -97,13 +109,13 @@
         FROM req_requirement
         <where>
             <if test="region != null and region != ''">
-                region = #{region}
+                AND region = #{region}
             </if>
             <if test="status != null and status != ''">
-                status = #{status}
+                AND status = #{status}
             </if>
             <if test="taskName != null and taskName != ''">
-                task_name LIKE CONCAT('%',#{taskName},'%')
+                AND task_name LIKE CONCAT('%',#{taskName},'%')
             </if>
         </where>
     </select>
@@ -118,6 +130,8 @@
         SELECT
         ${groupField} AS groupName,
         COUNT(*) AS total,
+        SUM(CASE WHEN status = '已完成' THEN 1 ELSE 0 END) AS completed,
+        SUM(CASE WHEN deadline &lt; CURDATE() AND COALESCE(status,'') != '已完成' THEN 1 ELSE 0 END) AS overdue,
         SUM(CASE WHEN conclusion = '测试团队介入保障' THEN 1 ELSE 0 END) AS testJoin,
         SUM(CASE WHEN conclusion = '研发自测负责' THEN 1 ELSE 0 END) AS devSelf,
         GROUP_CONCAT(DISTINCT
@@ -130,12 +144,11 @@
         ) AS triggerItems
         FROM req_requirement
         <where>
-            1=1
             <if test="startDate != null and startDate != ''">
-                DATE(create_time) &gt;= #{startDate}
+                AND create_time &gt;= #{startDate}
             </if>
             <if test="endDate != null and endDate != ''">
-                DATE(create_time) &lt;= #{endDate}
+                AND create_time &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)
             </if>
             <if test="region != null and region != ''">
                 AND region = #{region}

@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 
 public interface ReqRequirementMapper {
+    List<ReqRequirement> recentCases();
+    int insertBatch(@Param("rows") List<ReqRequirement> rows);
     int insert(ReqRequirement req);
     ReqRequirement selectById(Long id);
     List<ReqRequirement> selectList(@Param("region") String region,

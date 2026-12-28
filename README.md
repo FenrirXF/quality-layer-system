@@ -1,109 +1,55 @@
-# 质量分层系统（Quality Layer System）
+# QualityMind · 智能需求分析与分层建议
 
-面向质量/测试部门的需求管理平台，按区域分层管理测试需求，覆盖需求台账维护、Excel 批量导入导出、多维统计分析、用户与角色权限管理，前端采用 Vue3 + Element Plus，后端采用 Spring Boot + MyBatis。
+从 FenrirXF/quality-layer-system 的 83ab923 独立升级。保留原需求管理、统计和系统管理。新增功能位于登录后的「智能分析」，路由 /insights。此版本用于本地演示。AI 部分为实习结束后的个人扩展。
 
-## 功能特性
+## 用 Docker Compose 启动独立演示环境
 
-- **需求管理**：需求分页查询、新增、编辑、删除、详情查看（区域 / 各负责人 / 任务名称 / 触发项 / 结论 / 截止日期 / 状态）
-- **Excel 导入导出**：批量导入需求（EasyExcel 文件上传）、按条件导出 Excel、下载导入模板
-- **统计分析**：按区域统计、月度大盘折线图、首页汇总统计、多维度分组统计、最近需求列表（ECharts 可视化）
-- **系统管理**：用户管理、角色管理、区域管理、操作日志
-- **认证权限**：JWT 登录鉴权 + Redis 会话管理（登出/踢人即时失效）、BCrypt 密码加密、测试环境免密登录、管理员角色路由拦截、操作日志自动记录
-- **Redis 缓存**：登录用户信息缓存（拦截器免查库）、需求详情缓存、首页统计缓存（Cache Aside 模式，写操作自动失效）
+需要 Docker Desktop、Compose v2 和首次下载依赖所需的网络。进入包含 compose.yaml 的文件夹，用 PowerShell 运行以下命令。
 
-## 技术栈
-
-### 前端（quality_layer_frontend）
-- Vue 3.4.21 + Vite 5.1.6 + Element Plus 2.6.0 + Pinia 2.1.7 + Vue Router 4.3.0
-- Axios 1.6.7 请求封装（含 JWT 拦截）
-- ECharts 5.5.0 数据可视化 + dayjs 时间处理
-
-### 后端（quality-layer-backend）
-- Spring Boot 4.0.7 + Java 17 + Maven
-- MyBatis 4.0.1（XML 方式）+ MySQL 8.0 + PageHelper 1.4.6 分页
-- Spring Data Redis（Lettuce 客户端）+ StringRedisTemplate + Hutool JSONUtil（登录会话与业务缓存，JSON 序列化，无 Jackson 版本冲突）
-- JJWT 0.9.1 登录鉴权 + BCrypt 密码加密（spring-security-crypto）
-- EasyExcel 3.3.2 批量导入导出
-- Hutool 5.8.40 工具库 + Lombok + Validation 参数校验
-
-## 目录结构
-
-```
-quality-layer-system/
-├─ quality_layer_frontend/   # 前端工程（Vue3 + Vite + Element Plus）
-├─ quality-layer-backend/    # 后端工程（Spring Boot + MyBatis + Redis）
-├─ quality_layer.sql         # 数据库初始化脚本
-└─ .gitignore
+```powershell
+$env:QM_DB_PASSWORD = [guid]::NewGuid().ToString("N")
+"QM_DB_PASSWORD=$env:QM_DB_PASSWORD" | Set-Content -Encoding ascii -NoClobber .env
+docker compose up --build -d
+docker compose logs -f api
 ```
 
-## 环境要求
+仅首次生成 .env。再次启动请打开新的 PowerShell，直接运行 docker compose up -d。若目录已有 .env，请保留原密码。浏览器打开 http://127.0.0.1:5173 ，原项目示例登录为 admin / admin123。容器内只连接独立的 MySQL 和 Redis，宿主机只发布前端回环端口。首次建库时自动导入示例。停止使用 docker compose down，数据卷保留。
 
-- Node.js ≥ 16
-- JDK 17
-- MySQL 8.0
-- Redis 6.0+（默认连接 127.0.0.1:6379，可无密码）
-- Maven 3.6+
+本次环境没有 Docker，未实测容器启动。若已有自己的 MySQL 8、Redis、JDK 17 和 Node 22，可使用下方方式。
 
-## 快速启动
+## 本地已有项目环境
 
-### 1. 启动 Redis
+**已有库无需迁移，不要在已有库上执行 quality_layer.sql。** 该文件仅供空白演示实例初始化。原脚本的删表命令已移除。使用自有数据库时先备份，用模拟数据演示。后端默认读取本机 3306 上的 quality_layer 和 6379 的 Redis，使用环境变量 SPRING_DATASOURCE_URL、SPRING_DATASOURCE_USERNAME、SPRING_DATASOURCE_PASSWORD、SPRING_DATA_REDIS_HOST、SPRING_DATA_REDIS_PASSWORD 覆盖设置。
 
-确保本机 Redis 已运行：
+1. 在 quality-layer-backend 目录运行 `./mvnw.cmd spring-boot:run`，服务端口 8081。
+2. 在 quality_layer_frontend 目录运行 `npm ci`，再运行 `npm run dev`。打开 http://localhost:5173 。
+3. 本地测试在后端目录运行 `./mvnw.cmd "-Dtest=QualityMindTest" test`。
 
-```bash
-redis-cli ping
-```
+## 五分钟演示
 
-返回 `PONG` 即正常。Windows 下若注册为系统服务，可用管理员终端执行 `net start Redis` 启动。
+1. 选择「智能分析 → 需求统计」。输入“本周各区域需求量”，核对区域、起止日期和逾期数量，下载简报。再切换“上周各研发负责人需求量”。在新建演示库的初始化当天，本周应有 5 条，上周 1 条。
+2. 选择「分层建议」。输入“学生首页公告增加分类和置顶展示”，查看相似度和原始编号。再输入一条无关的需求，确认会要求人工复核。
+3. 在需求管理中新增一条同名但分层结论不同的需求，再次检索并观察冲突。建议只读，最终分层仍由原业务表单决定。
+4. 模型开关默认关闭。配置后勾选「模型辅助」，尝试“帮我看看这个月按区域划分的需求情况”，核实界面显示的时间和维度。
 
-### 2. 初始化数据库
+## 模型连接
 
-创建数据库并导入脚本（脚本会自动创建 `quality_layer` 库及全部表，编码 UTF-8）：
+采用 Java 17 HttpClient 直接调用兼容 OpenAI Chat Completions 的接口，要求支持 tools 和指定函数 tool_choice。没有引入 Spring AI。后端启动前设置下列环境变量，Compose 用户可在 .env 中追加后运行 docker compose up -d api。
 
-```bash
-mysql -uroot -p < quality_layer.sql
-```
+- QM_URL 为完整接口地址，含 /v1/chat/completions。容器访问本机模型可使用 http://host.docker.internal:端口/v1/chat/completions 。
+- QM_MODEL 为服务端已部署的模型标识。
+- QM_KEY 为可选 Bearer 密钥，仅在后端配置。远程服务使用 HTTPS。不要把 .env 提交到 Git。
+- 开启模型后，发出的是用户输入，分层时还会发送候选标签和相似度。仅用可公开的演示数据。未配置时完全使用本地逻辑。外部接口异常时会提示错误，不会伪装为模型成功。
 
-### 3. 启动后端
+## 设计与限制
 
-1. 修改 `quality-layer-backend/src/main/resources/application.yml` 中的数据库连接信息：
-   - 密码已改为占位符 `xxx`，请填入自己的数据库密码，或通过环境变量注入：`SPRING_DATASOURCE_PASSWORD`
-2. 确认 Redis 配置（`spring.data.redis.host` / `port` / `password`）与本地一致
-3. 启动服务，默认端口 **8081**：
+- GET /api/insights/options 获取区域和模型可用性。POST /api/insights/query 与 /api/insights/suggest 共用请求体 `{"text":"本周各区域需求量","ai":false,"region":""}`。登录要求沿用原项目。
+- 本地查数支持本周、上周、本月、上月、本季度、今年、近30天、全部，搭配区域、技术经理、研发负责人、研发组长、测试组长、分层结论。区域值在页面下拉选择。模型仅返回受限参数，服务端验证后复用 MyBatis 统计。暂不支持任意 SQL、趋势预测或多期对比。
+- 以创建时间筛选，起始日含当天，结束使用次日零点前。逾期以数据库当天为准，截止日已过且状态不是已完成。历史区间反映当前完成情况，并非历史快照。简报由规则和统计结果生成，图表为页面内条形图。
+- 分层对最近 500 个有结论的案例做中文字符二元组 Dice 相似度检索。取分数至少 20 的前 3 条，分数为实验性阈值，不是模型置信度。缺证据、出现冲突或模型不认同时转人工。尚未做向量检索、人工标注效果基准或真实业务评估。
+- 导入为同步整文件事务，每 500 行生成一条多值 INSERT。批次失败抛出异常回滚。大文件仍需要考虑请求超时、长事务和上传大小限制。统计缓存用随机版本隔离，提交后更新版本，旧值等 TTL 回收。失效失败会记录日志，可能短暂读到旧统计。
+- 已修复按日期及多筛选项查询时的 SQL 拼接，并改为时间范围条件。实际索引收益、延迟和吞吐量需在具体 MySQL 数据集上验证。
 
-```bash
-cd quality-layer-backend
-mvn spring-boot:run
-```
+## 本次验证记录
 
-### 4. 启动前端
-
-```bash
-cd quality_layer_frontend
-npm install
-npm run dev
-```
-
-浏览器访问 http://localhost:5173 ，开发代理已配置 `/api` → `http://localhost:8081`。
-
-## 默认账号
-
-| 账号 | 密码 | 角色 |
-|------|------|------|
-| admin | admin123 | 超级管理员 |
-
-> 密码为 BCrypt 密文存储，首次登录后请尽快修改。
-
-## 接口说明
-
-- 认证：`POST /api/login`（JWT 签发）、`GET /api/test/freeLogin`（测试环境免密登录）
-- 需求管理：`/api/requirement/*`（分页查询、详情、新增、编辑、删除、批量导入、导出、统计）
-- 系统管理：`/api/system/*`（用户、角色、区域、操作日志）
-
-## 项目说明
-
-- 数据库统一使用 UTF-8 编码（非 utf8mb4），与 `application.yml` 中 `characterEncoding=utf8` 保持一致
-- 前端路由含 `SKIP_LOGIN_DEBUG` 调试开关（当前已关闭），正式环境请保持 `false`
-- 数据库密码通过环境变量 `SPRING_DATASOURCE_PASSWORD` 注入或直接修改配置文件，禁止提交真实密码
-- Redis 缓存 key 规范：`login:token:{username}` / `login:user:{username}`（登录会话，TTL 2h）、`requirement:detail:{id}`（需求详情，TTL 10min）、`stat:*`（首页统计，TTL 5min）；增删改操作后自动删除缓存（Cache Aside 模式）
-- Redis 序列化方案：`StringRedisTemplate` + Hutool `JSONUtil` 手动 JSON 转换，规避 Spring Boot 4 / Jackson 3 的序列化兼容问题
+Java 17、Spring Boot 4.0.6。Maven test-compile、Spring Boot 隔离启动、直接运行 QualityMindTest.main 通过。用 MyBatis 生成 SQL、真实 XLSX 文件及模拟 Mapper 验证 1001 行按 500/500/1 拆分。覆盖 48 种句式组合、日期边界、分层冲突、空案例、模拟 HTTP 模型及非法参数。Maven Surefire 本机离线依赖不全。前端使用临时 Vite 配置禁用 esbuild 子进程并替代环境常量处理，2102 个模块打包通过。常规 npm run build、真实数据库与 Redis 的端到端验证、真实模型调用、容器联调及性能测试仍待完成。请勿把模拟验证写成生产性能指标。

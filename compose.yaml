@@ -1,0 +1,45 @@
+name: qualitymind-local
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${QM_DB_PASSWORD:?Set QM_DB_PASSWORD}
+      MYSQL_DATABASE: quality_layer
+      MYSQL_USER: qm
+      MYSQL_PASSWORD: ${QM_DB_PASSWORD}
+      TZ: Asia/Shanghai
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - qm-data:/var/lib/mysql
+      - ./quality_layer.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD","mysqladmin","ping","-h","127.0.0.1"]
+      interval: 5s
+      timeout: 4s
+      retries: 40
+  redis:
+    image: redis:7-alpine
+  api:
+    build: ./quality-layer-backend
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_DATASOURCE_URL: "jdbc:mysql://db:3306/quality_layer?characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false"
+      SPRING_DATASOURCE_USERNAME: qm
+      SPRING_DATASOURCE_PASSWORD: ${QM_DB_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      QM_URL: ${QM_URL:-}
+      QM_MODEL: ${QM_MODEL:-}
+      QM_KEY: ${QM_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+  web:
+    build: ./quality_layer_frontend
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - api
+volumes:
+  qm-data:
